@@ -7,6 +7,19 @@ delay = 90
 default-target = "towny"
 autoqueue-server = "hub"
 
+[bossbar]
+# Show a boss bar to queued players with their current queue position.
+enabled = true
+# MiniMessage text shown above the boss bar.
+# Placeholders: <server>, <position>, <total>, <subqueue>
+text = "<yellow>Queue for <green><server></green>: position <green><position></green> of <green><total></green>"
+# MiniMessage text shown above the boss bar when the queue is paused.
+paused-text = "<red>Queue for <yellow><server></yellow> is paused (<position>/<total>)"
+# Available colors: PINK, BLUE, RED, GREEN, YELLOW, PURPLE, WHITE
+color = "YELLOW"
+# Available overlays: PROGRESS, NOTCHED_6, NOTCHED_10, NOTCHED_12, NOTCHED_20
+overlay = "PROGRESS"
+
 [database]
 # Available types: flatfile, sql
 type = "flatfile"

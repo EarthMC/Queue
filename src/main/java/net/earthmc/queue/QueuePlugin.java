@@ -66,6 +66,7 @@ public class QueuePlugin {
     private final Map<UUID, ScheduledTask> autoAddToQueueTasks = new ConcurrentHashMap<>();
 
     private final Map<UUID, CompletableFuture<PlayerData>> playerData = new ConcurrentHashMap<>();
+    private final BossBarManager bossBarManager = new BossBarManager(() -> this.config != null ? this.config.bossBarSettings() : QueueConfig.BossBarSettings.DEFAULT);
     private QueueController controller;
 
     @Inject
@@ -121,10 +122,33 @@ public class QueuePlugin {
                 queue.refreshMaxPlayers();
             }
         }).repeat(10, TimeUnit.SECONDS).schedule();
+
+        proxy.getScheduler().buildTask(this, () -> {
+            if (!config.bossBarSettings().enabled()) {
+                return;
+            }
+            for (Player player : proxy.getAllPlayers()) {
+                final QueuedPlayer queuedPlayer = queued(player);
+                final Queue queue = queuedPlayer.queue();
+                if (queue != null) {
+                    final SubQueue subQueue = queue.getSubQueue(queuedPlayer);
+                    final int pos = subQueue.playerPosition(queuedPlayer);
+                    if (pos >= 0) {
+                        bossBarManager.updatePlayer(player.getUniqueId(), player, queue.getServerFormatted(), subQueue.name(), pos, subQueue.players().size(), queue.paused());
+                    } else {
+                        bossBarManager.hide(player);
+                    }
+                } else {
+                    bossBarManager.hide(player);
+                }
+            }
+        }).repeat(1, TimeUnit.SECONDS).schedule();
     }
 
     @Subscribe
     public void onProxyShutdown(ProxyShutdownEvent event) {
+        bossBarManager.hideAll(proxy.getAllPlayers());
+
         if (this.storage != null) {
             try {
                 this.storage.disable();
@@ -140,6 +164,14 @@ public class QueuePlugin {
     public boolean reload() {
         if (!this.config.reload())
             return false;
+
+        if (!this.config.bossBarSettings().enabled()) {
+            bossBarManager.hideAll(proxy.getAllPlayers());
+        } else {
+            for (Queue queue : queues.values()) {
+                bossBarManager.updateQueue(queue);
+            }
+        }
 
         this.controller.reloadCallback();
 
@@ -193,6 +225,7 @@ public class QueuePlugin {
         }
 
         cancelAutoQueueTask(event.getPlayer());
+        bossBarManager.hide(event.getPlayer());
     }
 
     @Subscribe
@@ -312,6 +345,10 @@ public class QueuePlugin {
 
     public Map<String, Queue> queues() {
         return queues;
+    }
+
+    public BossBarManager bossBarManager() {
+        return bossBarManager;
     }
 
     public static QueuePlugin instance() {

@@ -3,6 +3,7 @@ package net.earthmc.queue.config;
 import com.moandjiezana.toml.Toml;
 import net.earthmc.queue.Priority;
 import net.earthmc.queue.QueuePlugin;
+import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.jetbrains.annotations.Nullable;
@@ -36,6 +37,7 @@ public class QueueConfig {
     private List<SubQueueTemplate> subQueues;
     private List<String> subQueueNames = List.of();
     private AutoQueueSettings autoQueueSettings;
+    private BossBarSettings bossBarSettings = BossBarSettings.DEFAULT;
 
     public QueueConfig(QueuePlugin plugin, Path pluginFolder) {
         this.plugin = plugin;
@@ -59,6 +61,19 @@ public class QueueConfig {
                 new HashSet<>(Arrays.asList(autoQueueConfig.getString("autoqueue-server").toLowerCase(Locale.ROOT).split(","))),
                 autoQueueConfig.getBoolean("insta-send", false)
         );
+
+        Toml bossBarConfig = config.getTable("bossbar");
+        if (bossBarConfig != null) {
+            this.bossBarSettings = new BossBarSettings(
+                    bossBarConfig.getBoolean("enabled", BossBarSettings.DEFAULT.enabled()),
+                    bossBarConfig.getString("text", BossBarSettings.DEFAULT.text()),
+                    bossBarConfig.getString("paused-text", BossBarSettings.DEFAULT.pausedText()),
+                    parseBossBarColor(bossBarConfig.getString("color", BossBarSettings.DEFAULT.color().name())),
+                    parseBossBarOverlay(bossBarConfig.getString("overlay", BossBarSettings.DEFAULT.overlay().name()))
+            );
+        } else {
+            this.bossBarSettings = BossBarSettings.DEFAULT;
+        }
 
         final List<Priority> priorityList = new ArrayList<>();
 
@@ -146,7 +161,43 @@ public class QueueConfig {
         return autoQueueSettings;
     }
 
+    public BossBarSettings bossBarSettings() {
+        return bossBarSettings;
+    }
+
+    private static BossBar.Color parseBossBarColor(final String value) {
+        if (value == null) {
+            return BossBarSettings.DEFAULT.color();
+        }
+        try {
+            return BossBar.Color.valueOf(value.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ignored) {
+            return BossBarSettings.DEFAULT.color();
+        }
+    }
+
+    private static BossBar.Overlay parseBossBarOverlay(final String value) {
+        if (value == null) {
+            return BossBarSettings.DEFAULT.overlay();
+        }
+        try {
+            return BossBar.Overlay.valueOf(value.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ignored) {
+            return BossBarSettings.DEFAULT.overlay();
+        }
+    }
+
     public record AutoQueueSettings(long delay, String defaultTarget, Set<String> autoQueueServers, boolean instaSend) {}
+
+    public record BossBarSettings(boolean enabled, String text, String pausedText, BossBar.Color color, BossBar.Overlay overlay) {
+        public static final BossBarSettings DEFAULT = new BossBarSettings(
+                true,
+                "<yellow>Queue for <green><server></green>: position <green><position></green> of <green><total></green>",
+                "<red>Queue for <yellow><server></yellow> is paused (<position>/<total>)",
+                BossBar.Color.YELLOW,
+                BossBar.Overlay.PROGRESS
+        );
+    }
 
     public String getStorageType() {
         return config.getString("database.type");
