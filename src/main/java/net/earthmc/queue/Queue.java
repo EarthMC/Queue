@@ -103,6 +103,9 @@ public abstract class Queue {
         QueuedPlayer toSend = queue.removeFirst();
         toSend.queue(null);
         rememberPosition(toSend.uuid(), 0);
+        if (plugin != null) {
+            plugin.bossBarManager().hide(toSend);
+        }
 
         // the player's connection is no longer active
         if (!toSend.isConnected())
@@ -121,6 +124,9 @@ public abstract class Queue {
                 toSend.sendMessage(Component.text("You have been sent to " + formattedName + ".", NamedTextColor.GREEN));
                 failedAttempts = 0;
                 sendProgressMessages(queue);
+                if (plugin != null) {
+                    plugin.bossBarManager().updateQueue(this);
+                }
                 plugin.logger().info("{} has been sent to {} via queue.", toSend.name(), formattedName);
             } else {
                 toSend.sendMessage(Component.text("Unable to connect you to " + formattedName + ".", NamedTextColor.RED));
@@ -226,6 +232,9 @@ public abstract class Queue {
         if (paused()) {
             sendPausedQueueMessage(player, pauseReason());
         }
+        if (plugin != null) {
+            plugin.bossBarManager().updateQueue(this);
+        }
         this.wakeup();
     }
 
@@ -291,6 +300,10 @@ public abstract class Queue {
                 final int position = subQueue.playerPosition(player);
                 if (position != -1) {
                     rememberPosition(player.uuid(), position);
+                }
+                if (plugin != null) {
+                    plugin.bossBarManager().hide(player);
+                    plugin.bossBarManager().updateQueue(this);
                 }
 
                 break;
